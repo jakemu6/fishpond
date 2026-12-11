@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "FlockManager.h"
+#include "SwimControllerComponent.h"
 #include "FishCharacter.generated.h"
 
 UCLASS()
@@ -30,5 +31,9 @@ public:
 
 	UPROPERTY()
 	AFlockManager* FlockManager;
+
+	// Turns the brain's intent into tail beats and body-wave joint angles.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Swim")
+	TObjectPtr<USwimControllerComponent> SwimController;
 
 };

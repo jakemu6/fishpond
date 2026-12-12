@@ -139,6 +139,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Swim")
 	const TArray<FName>& GetSpineBones() const { return GetSettings().SpineBones; }
 
+	// The body frame in the skeletal mesh component's space, as measured from the
+	// reference pose: forward points tail -> snout, right is the fish's right.
+	FVector GetBodyForwardCS() const { return BodyForwardCS; }
+	FVector GetBodyRightCS() const { return BodyRightCS; }
+	bool IsBodyMeasured() const { return bBodyMeasured; }
+
 	// Sideways offset of the body midline at s (0 = snout, 1 = tail), in body lengths.
 	UFUNCTION(BlueprintPure, Category = "Swim")
 	float GetLateralOffsetBL(float S) const;

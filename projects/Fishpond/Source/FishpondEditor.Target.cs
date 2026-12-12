@@ -11,5 +11,6 @@ public class FishpondEditorTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 		ExtraModuleNames.Add("Fishpond");
+		ExtraModuleNames.Add("FishpondEditor");
 	}
 }

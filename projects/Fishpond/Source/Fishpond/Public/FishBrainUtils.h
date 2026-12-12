@@ -4,6 +4,9 @@
 // breaking either side:
 //   uint16 magic 0x4246 ('F','B') | uint8 version 2 | uint8 type | uint32 fish_id
 //   SENSES (type 1): header + 9 floats                                    44 bytes
+//                    optionally + 3 neighbours x 6 floats                 116 bytes
+//                    (bearing, elevation, distance, rel heading, speed, present)
+//                    optionally + front position in the local group (BL)  120 bytes
 //   INTENT (type 2): header + speed_bl, turn, pitch_deg (f32), gait u8, 3 pad  24 bytes
 // Version 1 replies (no header, fish_id + thrust, yaw, pitch; 16 bytes) are still
 // understood while both sides switch over.
@@ -24,7 +27,12 @@ namespace FishBrainProtocol
 	constexpr int32 SensesSize = HeaderSize + 9 * 4;		// 44
 	constexpr int32 IntentSize = HeaderSize + 3 * 4 + 4;	// 24
 	constexpr int32 MoveV1Size = 16;
+	constexpr int32 MaxNeighbours = 3;
+	constexpr int32 NeighbourFloats = 6;
+	constexpr int32 SensesWithNeighboursSize = SensesSize + MaxNeighbours * NeighbourFloats * 4;	// 116
 }
+
+struct FFishNeighbour;
 
 // A decoded brain reply, either format.
 struct FFishBrainReply
@@ -83,6 +91,11 @@ public:
 		float& Yaw,
 		float& Pitch
 	);
+
+	// Add up to MaxNeighbours neighbours to a SENSES message from PackSenses.
+	// Each is bearing/180, elevation/90, distance (BL), relative heading/180,
+	// speed (BL/s), present (1, or 0 for an empty slot).
+	static void AppendNeighbours(TArray<uint8>& Bytes, const TArray<FFishNeighbour>& Neighbours);
 
 	// Decode a reply in either format. False if the bytes aren't a brain reply.
 	static bool ParseBrainReply(const TArray<uint8>& Bytes, FFishBrainReply& Out);

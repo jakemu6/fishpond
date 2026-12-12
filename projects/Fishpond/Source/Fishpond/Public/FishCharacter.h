@@ -32,6 +32,21 @@ public:
 	UPROPERTY()
 	AFlockManager* FlockManager;
 
+	// PackSenses plus the nearest neighbours this fish can see (AFlockManager::
+	// GetVisibleNeighbours), for the brain's schooling. Same inputs as PackSenses.
+	UFUNCTION(BlueprintCallable, Category = "Fish Brain")
+	TArray<uint8> PackSensesWithNeighbours(
+		int32 FishId,
+		float Pressure,
+		float ObsLeft,
+		float ObsRight,
+		float ObsFront,
+		float ObsAbove,
+		float ObsBelow,
+		float SchoolYaw,
+		float SchoolPitch,
+		float SchoolCrowd);
+
 	// Turns the brain's intent into tail beats and body-wave joint angles.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Swim")
 	TObjectPtr<USwimControllerComponent> SwimController;

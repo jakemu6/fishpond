@@ -1,4 +1,5 @@
 #include "FishBrainUtils.h"
+#include "FlockManager.h"
 
 namespace
 {
@@ -41,6 +42,27 @@ TArray<uint8> UFishBrainUtils::PackSenses(
 	};
 	FMemory::Memcpy(Bytes.GetData() + HeaderSize, Values, sizeof(Values));
 	return Bytes;
+}
+
+void UFishBrainUtils::AppendNeighbours(TArray<uint8>& Bytes, const TArray<FFishNeighbour>& Neighbours)
+{
+	using namespace FishBrainProtocol;
+
+	float Values[MaxNeighbours * NeighbourFloats] = {};
+	for (int32 i = 0; i < FMath::Min(Neighbours.Num(), MaxNeighbours); ++i)
+	{
+		const FFishNeighbour& N = Neighbours[i];
+		float* V = Values + i * NeighbourFloats;
+		V[0] = N.BearingDeg / 180.f;
+		V[1] = N.ElevationDeg / 90.f;
+		V[2] = N.DistanceBL;
+		V[3] = N.RelHeadingDeg / 180.f;
+		V[4] = N.SpeedBL;
+		V[5] = 1.f;
+	}
+	const int32 Start = Bytes.Num();
+	Bytes.AddZeroed(sizeof(Values));
+	FMemory::Memcpy(Bytes.GetData() + Start, Values, sizeof(Values));
 }
 
 bool UFishBrainUtils::ParseBrainReply(const TArray<uint8>& Bytes, FFishBrainReply& Out)

@@ -1,4 +1,5 @@
 #include "SwimControllerComponent.h"
+#include "FishBrainUtils.h"
 
 #include "AnimationRuntime.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -105,6 +106,26 @@ void USwimControllerComponent::SetIntentFromBrain(float Thrust, float Yaw, float
 
 	// The brain's pitch is + = dive (nose down); Unreal's pitch is + = nose up.
 	SetIntent(ClampedThrust * S.MaxCruiseSpeedBL, Yaw, -FMath::Clamp(Pitch, -1.f, 1.f) * S.MaxPitchDeg, Mode);
+}
+
+bool USwimControllerComponent::ApplyBrainReply(const TArray<uint8>& Bytes)
+{
+	FFishBrainReply Reply;
+	if (!UFishBrainUtils::ParseBrainReply(Bytes, Reply))
+	{
+		return false;
+	}
+	if (Reply.bIsIntent)
+	{
+		const EFishGaitMode Mode = Reply.GaitMode == 1 ? EFishGaitMode::Coast
+			: Reply.GaitMode == 2 ? EFishGaitMode::Hover : EFishGaitMode::Swim;
+		SetIntent(Reply.SpeedBL, Reply.Turn, Reply.PitchDeg, Mode);
+	}
+	else
+	{
+		SetIntentFromBrain(Reply.Thrust, Reply.Yaw, Reply.Pitch);
+	}
+	return true;
 }
 
 bool USwimControllerComponent::MeasureBody()

@@ -62,6 +62,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Swim")
 	void SetIntentFromBrain(float Thrust, float Yaw, float Pitch);
 
+	// Act on a raw reply from the fish brain, in either message version: version 2
+	// carries intent directly (speed, turn, pitch, gait mode); version 1 carries
+	// thrust/yaw/pitch and goes through SetIntentFromBrain. False if not a brain reply.
+	UFUNCTION(BlueprintCallable, Category = "Swim")
+	bool ApplyBrainReply(const TArray<uint8>& Bytes);
+
 	// Desired forward speed in body lengths per second.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Swim|Intent", meta = (ClampMin = "0"))
 	float DesiredSpeedBL = 0.f;

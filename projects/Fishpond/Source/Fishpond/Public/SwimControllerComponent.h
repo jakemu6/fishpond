@@ -136,8 +136,28 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Swim|State")
 	TArray<float> JointS;
 
+	// Pectoral fin angles in degrees. Sweep: + = folded back toward the tail,
+	// - = flared forward. Flap: + = fin tip up.
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Swim|State")
+	float FinSweepLeftDeg = 0.f;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Swim|State")
+	float FinSweepRightDeg = 0.f;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Swim|State")
+	float FinFlapLeftDeg = 0.f;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Swim|State")
+	float FinFlapRightDeg = 0.f;
+
 	UFUNCTION(BlueprintPure, Category = "Swim")
 	const TArray<FName>& GetSpineBones() const { return GetSettings().SpineBones; }
+
+	// Fin bone names and their base-to-tip direction in the mesh component's reference
+	// pose (Side 0 = left, 1 = right). HasFin is false if the bone wasn't found.
+	FName GetFinBone(int32 Side) const { return Side == 0 ? GetSettings().FinLeftBone : GetSettings().FinRightBone; }
+	FVector GetFinDirCS(int32 Side) const { return FinDirCS[Side & 1]; }
+	bool HasFin(int32 Side) const { return bHasFin[Side & 1]; }
 
 	// The body frame in the skeletal mesh component's space, as measured from the
 	// reference pose: forward points tail -> snout, right is the fish's right.
@@ -166,6 +186,7 @@ private:
 	void UpdateMovement(float DeltaTime);
 	void ConfigureCharacterMovement();
 	void UpdateJointAngles();
+	void UpdateFins(float DeltaTime);
 	void DrawDebug() const;
 
 	UPROPERTY(Transient)
@@ -191,4 +212,11 @@ private:
 
 	float LastYawDeg = 0.f;
 	bool bHaveLastYaw = false;
+
+	// Pectoral fins: reference-pose direction (base -> tip), and eased state.
+	FVector FinDirCS[2] = { FVector::LeftVector, FVector::RightVector };
+	bool bHasFin[2] = { false, false };
+	float FinPhase = 0.f;
+	float FinPaddleWeight = 0.f;
+	float FinBaseSweepDeg[2] = { 0.f, 0.f };
 };

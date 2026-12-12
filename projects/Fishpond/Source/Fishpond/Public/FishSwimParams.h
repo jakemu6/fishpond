@@ -148,6 +148,49 @@ struct FISHPOND_API FFishSwimSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pitch", meta = (ClampMin = "0.01", Units = "s"))
 	float PitchResponseTime = 0.5f;
 
+	// ── Pectoral fins ───────────────────────────────────────────────────────
+	// Subcarangiform fish like mullet swim with the body and tail; the pectoral fins
+	// are for slow manoeuvring, hovering and braking. Spread and paddling when slow,
+	// folded flat against the body when cruising fast (Drucker & Lauder 2003, Webb 1975).
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins")
+	FName FinLeftBone = TEXT("finLeft");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins")
+	FName FinRightBone = TEXT("finRight");
+
+	// Speed at which the fins start to fold back, and are fully folded, BL/s.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0"))
+	float FinFoldStartBL = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0"))
+	float FinFoldFullBL = 1.5f;
+
+	// How far the fins sweep back toward the tail when folded.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (Units = "Degrees"))
+	float FinFoldedSweepDeg = 50.f;
+
+	// How far a fin swings forward and out to brake, or on the inside of a sharp turn.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (Units = "Degrees"))
+	float FinFlareDeg = 30.f;
+
+	// Slowing down by more than this (current minus desired speed, BL/s) flares both fins.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0"))
+	float FinBrakeThresholdBL = 0.3f;
+
+	// Slow paddling (rowing) while hovering or creeping: the two fins alternate.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0", Units = "Hz"))
+	float FinPaddleHz = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0", Units = "Degrees"))
+	float FinPaddleSweepDeg = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0", Units = "Degrees"))
+	float FinPaddleFlapDeg = 10.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fins", meta = (ClampMin = "0.01", Units = "s"))
+	float FinResponseTime = 0.15f;
+
 	// ── Brain mapping (temporary, until the brain sends intent directly) ────
 
 	// Speed at brain thrust = 1, BL/s.

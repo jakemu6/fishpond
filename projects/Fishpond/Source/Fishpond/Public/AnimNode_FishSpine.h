@@ -31,6 +31,13 @@ struct FISHPOND_API FAnimNode_FishSpine : public FAnimNode_SkeletalControlBase
 	UPROPERTY(EditAnywhere, Category = "Bones")
 	TArray<FBoneReference> SpineBones;
 
+	// Pectoral fins, rotated by the controller's fin sweep and flap angles.
+	UPROPERTY(EditAnywhere, Category = "Bones")
+	FBoneReference FinLeftBone;
+
+	UPROPERTY(EditAnywhere, Category = "Bones")
+	FBoneReference FinRightBone;
+
 	// Build the head and spine from the reference pose, ignoring any incoming animation
 	// on those bones (the old swim clips). Turn off to add the wave on top instead.
 	UPROPERTY(EditAnywhere, Category = "Settings")
@@ -61,4 +68,11 @@ private:
 	TArray<float> JointYawDeg;
 	FVector BendAxisCS = FVector::UpVector;	// positive rotation swings the tail to the fish's right
 	bool bHaveControllerData = false;
+
+	// Fins (0 = left, 1 = right): angles and rotation axes in component space.
+	float FinSweepDeg[2] = { 0.f, 0.f };
+	float FinFlapDeg[2] = { 0.f, 0.f };
+	FVector FinSweepAxisCS[2];
+	FVector FinFlapAxisCS[2];
+	bool bFinValid[2] = { false, false };
 };

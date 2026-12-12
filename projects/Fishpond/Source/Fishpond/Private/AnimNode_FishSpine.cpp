@@ -14,6 +14,24 @@ FAnimNode_FishSpine::FAnimNode_FishSpine()
 		Bone.BoneName = Name;
 		SpineBones.Add(Bone);
 	}
+	FinLeftBone.BoneName = TEXT("finLeft");
+	FinRightBone.BoneName = TEXT("finRight");
+}
+
+namespace
+{
+	// The axis that rotates From toward To for a positive angle, whatever the
+	// coordinate handedness (checked with a small test rotation).
+	FVector AxisRotatingToward(const FVector& From, const FVector& To)
+	{
+		FVector Axis = FVector::CrossProduct(From, To).GetSafeNormal();
+		if (Axis.IsNearlyZero())
+		{
+			return FVector::ZeroVector;
+		}
+		const FVector Probe = FQuat(Axis, 0.1f).RotateVector(From);
+		return FVector::DotProduct(Probe - From, To) < 0.f ? -Axis : Axis;
+	}
 }
 
 void FAnimNode_FishSpine::PreUpdate(const UAnimInstance* InAnimInstance)
@@ -48,11 +66,30 @@ void FAnimNode_FishSpine::PreUpdate(const UAnimInstance* InAnimInstance)
 		Axis = -Axis;
 	}
 	BendAxisCS = Axis;
+
+	// Fins: sweep swings the tip toward the tail; flap lifts it toward the back.
+	const FVector Forward = SwimController->GetBodyForwardCS();
+	const FVector Up = FVector::CrossProduct(Forward, Right).GetSafeNormal();
+	const FVector UpChecked = FVector::DotProduct(Up, FVector::UpVector) < 0.f ? -Up : Up;
+	FinSweepDeg[0] = SwimController->FinSweepLeftDeg;
+	FinSweepDeg[1] = SwimController->FinSweepRightDeg;
+	FinFlapDeg[0] = SwimController->FinFlapLeftDeg;
+	FinFlapDeg[1] = SwimController->FinFlapRightDeg;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FVector Dir = SwimController->GetFinDirCS(Side);
+		FinSweepAxisCS[Side] = AxisRotatingToward(Dir, TailDir);
+		FinFlapAxisCS[Side] = AxisRotatingToward(Dir, UpChecked);
+		bFinValid[Side] = SwimController->HasFin(Side)
+			&& !FinSweepAxisCS[Side].IsNearlyZero() && !FinFlapAxisCS[Side].IsNearlyZero();
+	}
 }
 
 void FAnimNode_FishSpine::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
 	HeadBone.Initialize(RequiredBones);
+	FinLeftBone.Initialize(RequiredBones);
+	FinRightBone.Initialize(RequiredBones);
 	for (FBoneReference& Bone : SpineBones)
 	{
 		Bone.Initialize(RequiredBones);
@@ -135,6 +172,22 @@ void FAnimNode_FishSpine::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseC
 		PrevUnbent = Unbent;
 		PrevIndex = Index;
 		PrevNewLocation = NewLocation;
+	}
+
+	// ── Pectoral fins: rotate in place about their joints ───────────────────
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FBoneReference& Fin = Side == 0 ? FinLeftBone : FinRightBone;
+		if (!bFinValid[Side] || !Fin.IsValidToEvaluate(Bones))
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex Index = Fin.GetCompactPoseIndex(Bones);
+		FTransform FinXform = UnbentTransform(Index, nullptr);
+		const FQuat Sweep(FinSweepAxisCS[Side], FMath::DegreesToRadians(FinSweepDeg[Side] * AngleScale));
+		const FQuat Flap(FinFlapAxisCS[Side], FMath::DegreesToRadians(FinFlapDeg[Side] * AngleScale));
+		FinXform.SetRotation(Flap * Sweep * FinXform.GetRotation());
+		OutBoneTransforms.Add(FBoneTransform(Index, FinXform));
 	}
 
 	// The pose code requires transforms in bone order.

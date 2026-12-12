@@ -180,6 +180,35 @@ bool USwimControllerComponent::MeasureBody()
 	}
 	JointYawDeg.Init(0.f, S.SpineBones.Num());
 
+	// Pectoral fins: direction from the fin's joint to its tip (its first child bone),
+	// or straight out from the body axis if the fin has no child.
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FName FinName = Side == 0 ? S.FinLeftBone : S.FinRightBone;
+		const int32 FinIndex = RefSkeleton.FindBoneIndex(FinName);
+		bHasFin[Side] = FinIndex != INDEX_NONE;
+		if (!bHasFin[Side])
+		{
+			continue;
+		}
+		const FVector Base = FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, FinIndex).GetLocation();
+		FVector Dir = FVector::ZeroVector;
+		for (int32 i = FinIndex + 1; i < RefSkeleton.GetNum(); ++i)
+		{
+			if (RefSkeleton.GetParentIndex(i) == FinIndex)
+			{
+				Dir = FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, i).GetLocation() - Base;
+				break;
+			}
+		}
+		if (Dir.IsNearlyZero())
+		{
+			const FVector FromAxis = Base - SnoutCS;
+			Dir = FromAxis - BodyForwardCS * FVector::DotProduct(FromAxis, BodyForwardCS);
+		}
+		FinDirCS[Side] = Dir.GetSafeNormal();
+	}
+
 	// Is the spine chain parented to the head, or to Root alongside it?
 	{
 		const int32 FirstSpine = RefSkeleton.FindBoneIndex(S.SpineBones[0]);
@@ -239,7 +268,45 @@ void USwimControllerComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		UpdateCPG(DeltaTime);
 	}
 	UpdateJointAngles();
+	UpdateFins(DeltaTime);
 	DrawDebug();
+}
+
+void USwimControllerComponent::UpdateFins(float DeltaTime)
+{
+	const FFishSwimSettings& S = GetSettings();
+
+	// 0 = spread (slow), 1 = folded flat (fast).
+	const float Fold = FMath::SmoothStep(S.FinFoldStartBL, FMath::Max(S.FinFoldFullBL, S.FinFoldStartBL + 0.01f), CurrentSpeedBL);
+
+	// Paddling fades out as the fins fold away.
+	FinPaddleWeight = EaseTo(FinPaddleWeight, 1.f - Fold, S.FinResponseTime * 3.f, DeltaTime);
+	FinPhase = FMath::Fmod(FinPhase + 2.f * PI * S.FinPaddleHz * DeltaTime, 2.f * PI);
+
+	// Braking: both fins flare. Sharp turn: the fin on the inside of the turn flares.
+	const float Brake = FMath::Clamp((CurrentSpeedBL - DesiredSpeedBL - S.FinBrakeThresholdBL) / 0.5f, 0.f, 1.f);
+	const float TurnFlare[2] = {
+		FMath::Clamp((-DesiredTurn - 0.3f) / 0.7f, 0.f, 1.f),	// left fin, turning left
+		FMath::Clamp((DesiredTurn - 0.3f) / 0.7f, 0.f, 1.f),	// right fin, turning right
+	};
+
+	float Sweep[2], Flap[2];
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const float Flare = FMath::Max(Brake, TurnFlare[Side]);
+		const float Target = Fold * S.FinFoldedSweepDeg - Flare * S.FinFlareDeg;
+		FinBaseSweepDeg[Side] = EaseTo(FinBaseSweepDeg[Side], Target, S.FinResponseTime, DeltaTime);
+
+		// Rowing stroke: sweep and flap a quarter-cycle apart trace a loop; the two
+		// fins are half a cycle apart, alternating like oars.
+		const float Stroke = FinPhase + (Side == 0 ? 0.f : PI);
+		Sweep[Side] = FinBaseSweepDeg[Side] + FinPaddleWeight * S.FinPaddleSweepDeg * FMath::Sin(Stroke);
+		Flap[Side] = FinPaddleWeight * S.FinPaddleFlapDeg * FMath::Cos(Stroke);
+	}
+	FinSweepLeftDeg = Sweep[0];
+	FinSweepRightDeg = Sweep[1];
+	FinFlapLeftDeg = Flap[0];
+	FinFlapRightDeg = Flap[1];
 }
 
 void USwimControllerComponent::UpdateIntentFromMovement(float DeltaTime)
@@ -453,9 +520,10 @@ void USwimControllerComponent::DrawDebug() const
 		const TCHAR* ModeName = GaitMode == EFishGaitMode::Swim ? TEXT("swim")
 			: GaitMode == EFishGaitMode::Coast ? TEXT("coast") : TEXT("hover");
 		const FString Text = FString::Printf(
-			TEXT("%s  %.2f/%.2f BL/s  f=%.2f Hz  A=%.2f\nturn %+.0f deg/s  k=%+.2f  pitch %+.0f\nhead %+.0f  joints%s"),
+			TEXT("%s  %.2f/%.2f BL/s  f=%.2f Hz  A=%.2f\nturn %+.0f deg/s  k=%+.2f  pitch %+.0f\nhead %+.0f  joints%s\nfins L %+.0f/%+.0f  R %+.0f/%+.0f"),
 			ModeName, CurrentSpeedBL, DesiredSpeedBL, TailBeatHz, Amplitude,
-			YawRateDeg, Curvature, PitchDeg, HeadYawDeg, *Angles);
+			YawRateDeg, Curvature, PitchDeg, HeadYawDeg, *Angles,
+			FinSweepLeftDeg, FinFlapLeftDeg, FinSweepRightDeg, FinFlapRightDeg);
 		DrawDebugString(World, MidlineWorld(0.f) + FVector(0.f, 0.f, 0.15f * BodyLengthCm), Text,
 			nullptr, FColor::White, 0.f, true, 1.f);
 	}
